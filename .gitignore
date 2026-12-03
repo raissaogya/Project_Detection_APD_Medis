@@ -1,0 +1,5 @@
+﻿__pycache__/
+*.pyc
+hasil_video/
+tangkapan_layar/
+video_sampel/upload_*

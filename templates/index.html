@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Pengaturan karakter, viewport responsif, judul tab browser, dan font Plus Jakarta Sans -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Deteksi Kepatuhan APD Medis - PCD & YOLOv8</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Variabel warna tema medis agar konsisten di seluruh halaman */
+        :root {
+            --primary: #0284c7;
+            --primary-dark: #0369a1;
+            --primary-light: #e0f2fe;
+            --success: #16a34a;
+            --success-light: #dcfce7;
+            --danger: #dc2626;
+            --danger-light: #fee2e2;
+            --warning: #d97706;
+            --warning-light: #fef3c7;
+            --bg-page: #f8fafc;
+            --card-bg: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            padding-bottom: 60px;
+        }
+
+        /* Navbar Header */
+        header {
+            background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+            color: white;
+            padding: 22px 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+        }
+
+        .header-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header-title h1 {
+            font-size: 1.45rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .header-title p {
+            font-size: 0.85rem;
+            opacity: 0.92;
+            margin-top: 3px;
+        }
+
+        .badge-course {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Mode Switcher Tabs */
+        .mode-tabs {
+            display: flex;
+            background: #e2e8f0;
+            padding: 5px;
+            border-radius: 14px;
+            gap: 6px;
+            margin-bottom: 24px;
+        }
+
+        .mode-tab-btn {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: var(--text-muted);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .mode-tab-btn:hover {
+            color: var(--text-dark);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .mode-tab-btn.active {
+            background: white;
+            color: var(--primary-dark);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+        }
+
+        /* Panel Tab Container */
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+
+        /* Grid Layout */
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 28px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-header-custom {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 14px;
+        }
+
+        .card-header-custom .icon-step {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .card-header-custom h2 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        /* Upload Area */
+        .dropzone {
+            border: 2px dashed #93c5fd;
+            background: #f0f9ff;
+            border-radius: 12px;
+            padding: 28px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--primary);
+            background: #e0f2fe;
+            transform: translateY(-2px);
+        }
+
+        .dropzone input[type="file"] {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .dropzone-icon {
+            font-size: 2.2rem;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .dropzone-text {
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .dropzone-hint {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .preview-box {
+            display: none;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .preview-box img, .preview-box video {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+            object-fit: contain;
+        }
+
+        /* Radio SOP Zona */
+        .zona-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .zona-option {
+            display: block;
+            cursor: pointer;
+        }
+
+        .zona-option input[type="radio"] {
+            display: none;
+        }
+
+        .zona-box {
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .zona-box:hover {
+            border-color: #93c5fd;
+            background: #f8fafc;
+        }
+
+        .zona-option input[type="radio"]:checked + .zona-box {
+            border-color: var(--primary);
+            background: #f0f9ff;
+            box-shadow: 0 0 0 1px var(--primary);
+        }
+
+        .zona-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .zona-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .zona-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #e2e8f0;
+            color: #475569;
+        }
+
+        .zona-option input[type="radio"]:checked + .zona-box .zona-badge {
+            background: var(--primary);
+            color: white;
+        }
+
+        .zona-desc {
+            font-size: 0.83rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .zona-wajib {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #0369a1;
+        }
+
+        /* Slider Confidence */
+        .slider-group {
+            margin-bottom: 20px;
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .slider-header span:last-child {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        /* Action Button */
+        .btn-detect {
+            width: 100%;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-detect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(2, 132, 199, 0.4);
+        }
+
+        .btn-detect:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Results Section */
+        #results-container, #video-results-container {
+            display: none;
+            margin-top: 10px;
+        }
+
+        .compliance-banner {
+            border-radius: 14px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            border-left: 6px solid;
+            box-shadow: var(--shadow);
+        }
+
+        .compliance-banner.patuh {
+            background: var(--success-light);
+            border-color: var(--success);
+            color: #14532d;
+        }
+
+        .compliance-banner.tidak-patuh {
+            background: var(--danger-light);
+            border-color: var(--danger);
+            color: #7f1d1d;
+        }
+
+        .banner-icon {
+            font-size: 2.4rem;
+            line-height: 1;
+        }
+
+        .banner-content h3 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        .banner-content p {
+            font-size: 0.9rem;
+            opacity: 0.95;
+        }
+
+        /* Checklist Cards */
+        .checklist-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .check-item {
+            background: white;
+            border-radius: 10px;
+            padding: 14px 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .check-item.ada {
+            border-left: 4px solid var(--success);
+        }
+
+        .check-item.tidak-ada {
+            border-left: 4px solid var(--danger);
+            background: #fff8f8;
+        }
+
+        .check-item.opsional {
+            border-left: 4px solid #94a3b8;
+            opacity: 0.85;
+        }
+
+        .check-item-info h4 {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .check-item-info span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .check-status-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .badge-ada {
+            background: var(--success-light);
+            color: var(--success);
+        }
+
+        .badge-tidak-ada {
+            background: var(--danger-light);
+            color: var(--danger);
+        }
+
+        .badge-opsional {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        /* 3-Panel Visual Comparison */
+        .images-comparison {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .images-comparison {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .image-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .image-card-header {
+            padding: 12px 16px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .image-card-header h4 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .image-card-header p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .image-card-body {
+            padding: 12px;
+            background: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+        }
+
+        .image-card-body img {
+            max-width: 100%;
+            max-height: 340px;
+            border-radius: 6px;
+            object-fit: contain;
+        }
+
+        /* Info Alert Box */
+        .info-card {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-top: 24px;
+        }
+
+        .info-card h4 {
+            color: #166534;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .info-card p, .info-card li {
+            font-size: 0.85rem;
+            color: #14532d;
+            line-height: 1.6;
+        }
+
+        .info-card ul {
+            margin-left: 20px;
+            margin-top: 6px;
+        }
+
+        /* ========================================================= */
+        /* STYLING MODE 2: DETEKSI VIDEO */
+        /* ========================================================= */
+        .progress-box {
+            display: none;
+            background: white;
+            border-radius: 14px;
+            padding: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 16px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 16px 0;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0284c7 0%, #10b981 100%);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .video-player-card {
+            background: white;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+
+        .video-player-body {
+            background: #0f172a;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .video-player-body video {
+            max-width: 100%;
+            max-height: 480px;
+            border-radius: 8px;
+        }
+
+        /* ========================================================= */
+        /* STYLING MODE 3: KAMERA WEBCAM REAL-TIME */
+        /* ========================================================= */
+        .camera-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .camera-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .camera-view-box {
+            background: #0f172a;
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            min-height: 440px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-lg);
+            border: 2px solid #334155;
+        }
+
+        .camera-view-box img {
+            width: 100%;
+            height: auto;
+            max-height: 520px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .camera-placeholder {
+            color: #94a3b8;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .camera-placeholder-icon {
+            font-size: 4rem;
+            margin-bottom: 12px;
+            opacity: 0.7;
+        }
+
+        .camera-controls-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+
+        .btn-camera {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.92rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-camera-start {
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+            color: white;
+            box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3);
+        }
+
+        .btn-camera-stop {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            color: white;
+            box-shadow: 0 4px 10px rgba(220, 38, 38, 0.3);
+            display: none;
+        }
+
+        .btn-camera-snap {
+            background: #f1f5f9;
+            color: var(--text-dark);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-camera:hover {
+            transform: translateY(-2px);
+        }
+
+        .live-badge {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            background: rgba(220, 38, 38, 0.9);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            animation: pulse-live 1.5s infinite;
+        }
+
+        @keyframes pulse-live {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        .snapshots-gallery {
+            margin-top: 18px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .snapshot-thumb {
+            width: 100px;
+            height: 65px;
+            border-radius: 6px;
+            border: 2px solid var(--border-color);
+            object-fit: cover;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .snapshot-thumb:hover {
+            transform: scale(1.05);
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <header>
+        <div class="header-container">
+            <div class="header-title">
+                <h1>🏥 Sistem Deteksi Kepatuhan APD Medis</h1>
+                <p>Area Steril Rumah Sakit • Berbasis Pengolahan Citra Digital (PCD) & YOLOv8</p>
+            </div>
+            <div class="badge-course">
+                Praktikum Pengolahan Citra Digital
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Mode Switcher Tabs -->
+        <div class="mode-tabs">
+            <button class="mode-tab-btn active" id="tabFotoBtn" onclick="gantiTab('foto')">
+                📸 Deteksi Foto / Gambar
+            </button>
+            <button class="mode-tab-btn" id="tabVideoBtn" onclick="gantiTab('video')">
+                🎥 Deteksi File Video (.mp4)
+            </button>
+            <button class="mode-tab-btn" id="tabKameraBtn" onclick="gantiTab('kamera')">
+                📹 Kamera Real-Time (Webcam)
+            </button>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 1: DETEKSI FOTO / GAMBAR                                   -->
+        <!-- ============================================================== -->
+        <div class="tab-panel active" id="panel-foto">
+            <div class="grid-main">
+                
+                <!-- Kolom 1: Upload Foto -->
+                <div class="card">
+                    <div class="card-header-custom">
+                        <div class="icon-step">1</div>
+                        <div>
+                            <h2>Upload Foto Tenaga Medis</h2>
+                        </div>
+                    </div>
+
+                    <div class="dropzone" id="dropzoneFoto">
+                        <input type="file" id="fileInputFoto" accept="image/*">
+                        <div class="dropzone-icon">📁</div>
+                        <div class="dropzone-text">Klik untuk pilih gambar atau tarik file ke sini</div>
+                        <div class="dropzone-hint">Format yang didukung: JPG, PNG, JPEG, WEBP</div>
+                    </div>
+
+                    <div class="preview-box" id="previewBoxFoto">
+                        <p style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Pratinjau Foto Masukan:</p>
+                        <img id="previewImageFoto" src="" alt="Pratinjau Citra">
+                        <p id="fileNameTextFoto" style="font-size: 0.78rem; color: var(--primary); margin-top: 4px; font-weight: 600;"></p>
+                    </div>
+                </div>
+
+                <!-- Kolom 2: SOP Zona & Eksekusi Foto -->
+                <div class="card">
+                    <div class="card-header-custom">
+                        <div class="icon-step">2</div>
+                        <div>
+                            <h2>Pilih Standar SOP Zona Ruangan</h2>
+                        </div>
+                    </div>
+
+                    <div class="zona-list">
+                        <label class="zona-option">
+                            <input type="radio" name="zonaFoto" value="operasi" checked>
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">💉 Ruang Operasi / Kamar Bedah</span>
+                                    <span class="zona-badge">Level 2 (Surgical)</span>
+                                </div>
+                                <p class="zona-desc">Untuk dokter & tim bedah. Goggles <b>tidak diwajibkan</b> agar tidak berembun saat membedah.</p>
+                                <p class="zona-wajib">✓ Wajib 4 APD: Gaun Bedah, Sarung Tangan, Masker, & Penutup Kepala</p>
+                            </div>
+                        </label>
+
+                        <label class="zona-option">
+                            <input type="radio" name="zonaFoto" value="isolasi">
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">☣️ Ruang Isolasi Infeksius</span>
+                                    <span class="zona-badge">Level 3 (High Risk)</span>
+                                </div>
+                                <p class="zona-desc">Area penanganan pasien menular. Wajib proteksi total seluruh tubuh.</p>
+                                <p class="zona-wajib">✓ Wajib 5 APD: Baju Hazmat, Sarung Tangan, Kacamata Goggle, Masker, & Penutup Kepala</p>
+                            </div>
+                        </label>
+
+                        <label class="zona-option">
+                            <input type="radio" name="zonaFoto" value="tindakan">
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">🩺 Ruang Tindakan / Rawat Jalan</span>
+                                    <span class="zona-badge">Level 1 (Standar)</span>
+                                </div>
+                                <p class="zona-desc">Pemeriksaan fisik rutin pasien rawat jalan atau poli klinik.</p>
+                                <p class="zona-wajib">✓ Wajib: Masker Medis & Sarung Tangan</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Slider Confidence Foto -->
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <span>Ambang Batas Keyakinan (Confidence)</span>
+                            <span id="confValueFoto">25%</span>
+                        </div>
+                        <input type="range" id="confSliderFoto" min="0.10" max="0.80" step="0.05" value="0.25">
+                    </div>
+
+                    <button type="button" class="btn-detect" id="btnDetectFoto" onclick="jalankanDeteksiFoto()">
+                        <span class="spinner" id="spinnerFoto"></span>
+                        <span id="btnTextFoto">🚀 Mulai Analisis Kepatuhan APD</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Hasil Analisis Foto -->
+            <div id="results-container">
+                <div class="compliance-banner" id="complianceBannerFoto">
+                    <div class="banner-icon" id="bannerIconFoto">✅</div>
+                    <div class="banner-content">
+                        <h3 id="bannerTitleFoto">STATUS: PATUH / LENGKAP</h3>
+                        <p id="bannerDescFoto">Seluruh APD wajib telah teridentifikasi sesuai SOP.</p>
+                    </div>
+                </div>
+
+                <div class="checklist-grid" id="checklistGridFoto"></div>
+
+                <div class="images-comparison">
+                    <div class="image-card">
+                        <div class="image-card-header">
+                            <h4>(A) Citra Masukan Asli</h4>
+                            <p id="infoResolusiFoto">Resolusi Kamera</p>
+                        </div>
+                        <div class="image-card-body">
+                            <img id="imgAsliFoto" src="" alt="Citra Asli">
+                        </div>
+                    </div>
+
+                    <div class="image-card">
+                        <div class="image-card-header">
+                            <h4>(B) Hasil Praproses PCD</h4>
+                            <p>Resize 640x640 + CLAHE LAB + Gaussian Blur</p>
+                        </div>
+                        <div class="image-card-body">
+                            <img id="imgPraprosesFoto" src="" alt="Hasil Praproses">
+                        </div>
+                    </div>
+
+                    <div class="image-card">
+                        <div class="image-card-header">
+                            <h4>(C) Hasil Deteksi YOLOv8 + PCD</h4>
+                            <p id="infoTotalDeteksiFoto">Bounding Box & Label Indonesia</p>
+                        </div>
+                        <div class="image-card-body">
+                            <img id="imgDeteksiFoto" src="" alt="Hasil Deteksi">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Penjelasan Teori PCD -->
+            <div class="info-card">
+                <h4>💡 Konsep Pengolahan Citra Digital (PCD) pada Sistem Ini:</h4>
+                <ul>
+                    <li><b>Penyesuaian Spasial:</b> Citra diseragamkan ke ukuran 640 &times; 640 piksel agar sesuai dengan tensor masukan arsitektur YOLOv8.</li>
+                    <li><b>CLAHE pada Kanal L (Ruang Warna LAB):</b> Histogram equalization adaptif diterapkan hanya pada kanal pencahayaan (<i>Lightness</i>) untuk mengangkat detail tekstur gaun/hazmat dan kacamata transparan tanpa menimbulkan pergeseran warna (<i>color shift</i>).</li>
+                    <li><b>Gaussian Blur (3x3):</b> Mereduksi noise sensor kamera ruang operasi dengan filter konvolusi spasial tanpa merusak ketajaman garis tepi APD.</li>
+                    <li><b>Segmentasi Warna HSV & Analisis Spasial ROI (Deteksi Penutup Kepala):</b> Memanfaatkan transformasi ruang warna HSV (ekstraksi spektrum warna gaun/topi bedah: hijau, biru, dan putih bouffant) pada ROI (<i>Region of Interest</i>) kubah kepala di atas posisi masker untuk mendeteksi penutup kepala (<i>surgical cap</i>) secara mandiri dengan teknik PCD murni tanpa perlu melatih ulang bobot YOLOv8.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: DETEKSI FILE VIDEO                                      -->
+        <!-- ============================================================== -->
+        <div class="tab-panel" id="panel-video">
+            <div class="grid-main">
+                
+                <!-- Kolom 1: Upload Video -->
+                <div class="card">
+                    <div class="card-header-custom">
+                        <div class="icon-step">1</div>
+                        <div>
+                            <h2>Upload Rekaman Video APD</h2>
+                        </div>
+                    </div>
+
+                    <div class="dropzone" id="dropzoneVideo">
+                        <input type="file" id="fileInputVideo" accept="video/mp4,video/avi,video/mov,video/mkv">
+                        <div class="dropzone-icon">🎬</div>
+                        <div class="dropzone-text">Klik untuk pilih video atau tarik file ke sini</div>
+                        <div class="dropzone-hint">Format yang didukung: MP4, AVI, MOV (Maks. 100MB)</div>
+                    </div>
+
+                    <div class="preview-box" id="previewBoxVideo">
+                        <p style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Pratinjau Video Masukan:</p>
+                        <video id="previewVideoEl" controls></video>
+                        <p id="fileNameTextVideo" style="font-size: 0.78rem; color: var(--primary); margin-top: 4px; font-weight: 600;"></p>
+                    </div>
+                </div>
+
+                <!-- Kolom 2: SOP Zona & Eksekusi Video -->
+                <div class="card">
+                    <div class="card-header-custom">
+                        <div class="icon-step">2</div>
+                        <div>
+                            <h2>Pengaturan Analisis Video</h2>
+                        </div>
+                    </div>
+
+                    <div class="zona-list">
+                        <label class="zona-option">
+                            <input type="radio" name="zonaVideo" value="operasi" checked>
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">💉 Ruang Operasi / Kamar Bedah</span>
+                                    <span class="zona-badge">Level 2</span>
+                                </div>
+                                <p class="zona-wajib">✓ Wajib: Gaun Bedah, Sarung Tangan, Masker, & Penutup Kepala</p>
+                            </div>
+                        </label>
+
+                        <label class="zona-option">
+                            <input type="radio" name="zonaVideo" value="isolasi">
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">☣️ Ruang Isolasi Infeksius</span>
+                                    <span class="zona-badge">Level 3</span>
+                                </div>
+                                <p class="zona-wajib">✓ Wajib 5 APD Lengkap: Hazmat, Gloves, Goggles, Masker, Topi</p>
+                            </div>
+                        </label>
+
+                        <label class="zona-option">
+                            <input type="radio" name="zonaVideo" value="tindakan">
+                            <div class="zona-box">
+                                <div class="zona-header">
+                                    <span class="zona-title">🩺 Ruang Tindakan Medis</span>
+                                    <span class="zona-badge">Level 1</span>
+                                </div>
+                                <p class="zona-wajib">✓ Wajib: Masker & Sarung Tangan</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <span>Ambang Batas Keyakinan (Confidence)</span>
+                            <span id="confValueVideo">25%</span>
+                        </div>
+                        <input type="range" id="confSliderVideo" min="0.10" max="0.80" step="0.05" value="0.25">
+                    </div>
+
+                    <button type="button" class="btn-detect" id="btnDetectVideo" onclick="jalankanDeteksiVideo()">
+                        <span class="spinner" id="spinnerVideo"></span>
+                        <span id="btnTextVideo">▶️ Mulai Proses Deteksi Video</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Progress Box Video -->
+            <div class="progress-box" id="progressBoxVideo">
+                <h3 style="font-size: 1.1rem; color: var(--text-dark); margin-bottom: 6px;">Sedang Memproses Video Frame-by-Frame...</h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">Menerapkan praproses PCD, inferensi YOLOv8, dan deteksi penutup kepala.</p>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-fill" id="progressBarFill"></div>
+                </div>
+                <div class="progress-stats">
+                    <span id="progressPersen">0.0%</span>
+                    <span id="progressFrames">Frame: 0 / 0</span>
+                    <span id="progressFps">0.0 FPS</span>
+                </div>
+            </div>
+
+            <!-- Hasil Analisis Video -->
+            <div id="video-results-container">
+                <div class="compliance-banner" id="complianceBannerVideo">
+                    <div class="banner-icon" id="bannerIconVideo">📊</div>
+                    <div class="banner-content">
+                        <h3 id="bannerTitleVideo">HASIL KEPATUHAN VIDEO: 100% PATUH</h3>
+                        <p id="bannerDescVideo">Tenaga medis patuh sepanjang durasi video.</p>
+                    </div>
+                </div>
+
+                <!-- Rincian Statistik Kepatuhan APD per Frame -->
+                <div class="card" id="videoBreakdownCard" style="margin-bottom: 24px; display: none;">
+                    <h4 style="font-size: 1rem; color: var(--text-dark); margin-bottom: 6px;">📊 Analisis Deteksi APD per Frame:</h4>
+                    <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 12px;">
+                        Sistem mengevaluasi pemenuhan seluruh APD wajib pada <b>setiap detik/frame</b>. Status <b>TIDAK PATUH</b> terjadi bila salah satu APD wajib terhalang (oklusi) oleh meja, kain bedah, atau di luar sorotan kamera.
+                    </p>
+                    <div id="videoBreakdownList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                </div>
+
+                <div class="video-player-card">
+                    <div class="image-card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h4>🎥 Hasil Render Video dengan Heads-Up Display (HUD)</h4>
+                            <p id="videoInfoText">Durasi & Resolusi</p>
+                        </div>
+                        <a id="btnDownloadVideo" href="#" download class="chip-btn" style="background:var(--primary); color:white; border:none; text-decoration:none; padding:8px 16px;">
+                            ⬇️ Unduh Video Hasil
+                        </a>
+                    </div>
+                    <div class="video-player-body">
+                        <video id="resultVideoPlayer" controls autoplay loop></video>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 3: KAMERA REAL-TIME (WEBCAM)                               -->
+        <!-- ============================================================== -->
+        <div class="tab-panel" id="panel-kamera">
+            <div class="camera-grid">
+                
+                <!-- Layar Kamera Live -->
+                <div class="card" style="padding: 16px;">
+                    <div class="camera-view-box">
+                        <div class="live-badge" id="liveBadge">
+                            <span class="live-dot"></span> LIVE APD
+                        </div>
+                        <img id="kameraFeedImg" src="" style="display:none;" alt="Live Feed Kamera">
+                        <div class="camera-placeholder" id="cameraPlaceholder">
+                            <div class="camera-placeholder-icon">📹</div>
+                            <h3>Kamera Belum Aktif</h3>
+                            <p style="font-size:0.88rem; margin-top:6px;">Klik tombol <b>"Mulai Kamera"</b> di bawah untuk menyalakan webcam.</p>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Kontrol Kamera -->
+                    <div class="camera-controls-bar">
+                        <button type="button" class="btn-camera btn-camera-start" id="btnMulaiKamera" onclick="mulaiKamera()">
+                            ▶️ Mulai Kamera
+                        </button>
+                        <button type="button" class="btn-camera btn-camera-stop" id="btnBerhentiKamera" onclick="berhentiKamera()">
+                            ⏹️ Hentikan Kamera
+                        </button>
+                        <button type="button" class="btn-camera btn-camera-snap" id="btnMirrorKamera" onclick="toggleMirrorKamera()" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">
+                            🔄 Balik Kamera (Mirror ON/OFF)
+                        </button>
+                        <button type="button" class="btn-camera btn-camera-snap" id="btnSnapshotKamera" onclick="ambilSnapshotKamera()">
+                            📸 Ambil Bukti (Snapshot)
+                        </button>
+                    </div>
+
+                    <!-- Galeri Snapshot Bukti -->
+                    <div style="margin-top: 18px;">
+                        <p style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px;">
+                            📁 Bukti Tangkapan Layar Tersimpan:
+                        </p>
+                        <div class="snapshots-gallery" id="snapshotsGallery">
+                            <span style="font-size:0.78rem; color:var(--text-muted);">Belum ada screenshot yang diambil.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kontrol SOP Zona & Dashboard Live -->
+                <div>
+                    <div class="card" style="margin-bottom: 20px;">
+                        <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 12px;">Profil SOP Zona Aktif</h3>
+                        
+                        <div class="zona-list" style="margin-bottom: 16px;">
+                            <label class="zona-option">
+                                <input type="radio" name="zonaKamera" value="operasi" checked onchange="ubahZonaKamera('operasi')">
+                                <div class="zona-box" style="padding: 10px 14px;">
+                                    <div class="zona-title" style="font-size: 0.88rem;">💉 Ruang Operasi (Level 2)</div>
+                                    <span style="font-size: 0.72rem; color: var(--text-muted);">Hazmat, Gloves, Masker, Topi</span>
+                                </div>
+                            </label>
+
+                            <label class="zona-option">
+                                <input type="radio" name="zonaKamera" value="isolasi" onchange="ubahZonaKamera('isolasi')">
+                                <div class="zona-box" style="padding: 10px 14px;">
+                                    <div class="zona-title" style="font-size: 0.88rem;">☣️ Ruang Isolasi (Level 3)</div>
+                                    <span style="font-size: 0.72rem; color: var(--text-muted);">Wajib 5 APD Lengkap</span>
+                                </div>
+                            </label>
+
+                            <label class="zona-option">
+                                <input type="radio" name="zonaKamera" value="tindakan" onchange="ubahZonaKamera('tindakan')">
+                                <div class="zona-box" style="padding: 10px 14px;">
+                                    <div class="zona-title" style="font-size: 0.88rem;">🩺 Ruang Tindakan (Level 1)</div>
+                                    <span style="font-size: 0.72rem; color: var(--text-muted);">Masker & Sarung Tangan</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Live Compliance Status Card -->
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <h3 style="font-size: 1.05rem; font-weight: 700;">Live Checklist APD</h3>
+                            <span id="liveFpsBadge" style="font-size:0.75rem; font-weight:700; background:#f1f5f9; padding:3px 8px; border-radius:6px; color:#0284c7;">FPS: --</span>
+                        </div>
+
+                        <div id="liveStatusBanner" style="padding:10px 14px; border-radius:8px; font-weight:700; font-size:0.88rem; margin-bottom:14px; text-align:center; background:#e2e8f0; color:#475569;">
+                            Kamera Standby
+                        </div>
+
+                        <div id="liveChecklistItems" style="display:flex; flex-direction:column; gap:8px;">
+                            <!-- Diisi via AJAX polling -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script JavaScript Lengkap -->
+    <script>
+        // ==============================================================
+        // 1. MODE TABS CONTROLLER (Pengatur Perpindahan 3 Tab Utama)
+        // ==============================================================
+        function gantiTab(tabName) {
+            // Nonaktifkan seluruh tombol tab dan sembunyikan semua panel terlebih dahulu
+            document.querySelectorAll('.mode-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+
+            // Aktifkan tombol & panel sesuai tab yang diklik ('foto', 'video', atau 'kamera')
+            if (tabName === 'foto') {
+                document.getElementById('tabFotoBtn').classList.add('active');
+                document.getElementById('panel-foto').classList.add('active');
+            } else if (tabName === 'video') {
+                document.getElementById('tabVideoBtn').classList.add('active');
+                document.getElementById('panel-video').classList.add('active');
+            } else if (tabName === 'kamera') {
+                document.getElementById('tabKameraBtn').classList.add('active');
+                document.getElementById('panel-kamera').classList.add('active');
+            }
+        }
+
+        // ==============================================================
+        // 2. LOGIKA TAB 1: DETEKSI FOTO (Upload, Request API, Tampil 3 Panel)
+        // ==============================================================
+        // Ambil referensi seluruh elemen DOM untuk Tab 1 (Foto)
+        const fileInputFoto = document.getElementById('fileInputFoto');
+        const dropzoneFoto = document.getElementById('dropzoneFoto');
+        const previewBoxFoto = document.getElementById('previewBoxFoto');
+        const previewImageFoto = document.getElementById('previewImageFoto');
+        const fileNameTextFoto = document.getElementById('fileNameTextFoto');
+        const confSliderFoto = document.getElementById('confSliderFoto');
+        const confValueFoto = document.getElementById('confValueFoto');
+        const btnDetectFoto = document.getElementById('btnDetectFoto');
+        const spinnerFoto = document.getElementById('spinnerFoto');
+        const btnTextFoto = document.getElementById('btnTextFoto');
+        const resultsContainer = document.getElementById('results-container');
+
+        // Variabel penyimpan file foto yang sedang dipilih pengguna
+        let selectedFotoFile = null;
+        let selectedFotoSampelName = null;
+
+        // Perbarui tampilan angka persentase saat slider confidence digeser
+        confSliderFoto.addEventListener('input', (e) => {
+            confValueFoto.innerText = `${Math.round(e.target.value * 100)}%`;
+        });
+
+        // Tangani pemilihan file lewat dialog input file
+        fileInputFoto.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                tampilkanPratinjauFoto(e.target.files[0]);
+            }
+        });
+
+        // Efek visual & penangkapan file saat pengguna drag-and-drop foto ke dropzone
+        dropzoneFoto.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzoneFoto.classList.add('dragover');
+        });
+
+        dropzoneFoto.addEventListener('dragleave', () => {
+            dropzoneFoto.classList.remove('dragover');
+        });
+
+        dropzoneFoto.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzoneFoto.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                tampilkanPratinjauFoto(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Tampilkan pratinjau foto lokal di browser menggunakan FileReader sebelum dikirim ke server
+        function tampilkanPratinjauFoto(file) {
+            selectedFotoFile = file;
+            selectedFotoSampelName = null;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImageFoto.src = e.target.result;
+                fileNameTextFoto.innerText = `File: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                previewBoxFoto.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Helper jika memilih foto sampel langsung berdasarkan nama file
+        function pilihSampelFoto(namaFile) {
+            selectedFotoFile = null;
+            selectedFotoSampelName = namaFile;
+            previewImageFoto.src = `/gambar_sampel/${namaFile}`;
+            fileNameTextFoto.innerText = `Sampel: ${namaFile}`;
+            previewBoxFoto.style.display = 'block';
+            jalankanDeteksiFoto();
+        }
+
+        // Kirim foto ke backend Flask (/api/deteksi) saat tombol Analisis diklik
+        async function jalankanDeteksiFoto() {
+            if (!selectedFotoFile && !selectedFotoSampelName) {
+                alert('Silakan pilih atau upload foto tenaga medis terlebih dahulu!');
+                return;
+            }
+
+            // Aktifkan status loading pada tombol agar tidak diklik ganda
+            btnDetectFoto.disabled = true;
+            spinnerFoto.style.display = 'inline-block';
+            btnTextFoto.innerText = 'Memproses PCD & YOLOv8...';
+
+            // Ambil zona ruangan terpilih dan nilai slider confidence
+            const zonaTerpilih = document.querySelector('input[name="zonaFoto"]:checked').value;
+            const confVal = confSliderFoto.value;
+
+            // Kemas data zona, confidence, dan file foto ke objek FormData
+            const formData = new FormData();
+            formData.append('zona', zonaTerpilih);
+            formData.append('conf', confVal);
+
+            if (selectedFotoFile) {
+                formData.append('file', selectedFotoFile);
+            } else if (selectedFotoSampelName) {
+                formData.append('nama_sampel', selectedFotoSampelName);
+            }
+
+            try {
+                // Kirim request POST ke Flask endpoint /api/deteksi lalu tunggu balasan JSON
+                const response = await fetch('/api/deteksi', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    // Tampilkan seluruh hasil analisis ke layar
+                    tampilkanHasilFoto(data);
+                } else {
+                    alert('Gagal mendeteksi: ' + (data.pesan || 'Terjadi kesalahan'));
+                }
+            } catch (err) {
+                alert('Terjadi kesalahan jaringan atau server: ' + err.message);
+            } finally {
+                // Kembalikan tombol ke kondisi normal setelah selesai
+                btnDetectFoto.disabled = false;
+                spinnerFoto.style.display = 'none';
+                btnTextFoto.innerText = '🚀 Mulai Analisis Kepatuhan APD';
+            }
+        }
+
+        // Render banner kepatuhan, checklist 5 APD, dan 3 panel visualisasi dari respons JSON server
+        function tampilkanHasilFoto(data) {
+            resultsContainer.style.display = 'block';
+
+            const banner = document.getElementById('complianceBannerFoto');
+            const bannerIcon = document.getElementById('bannerIconFoto');
+            const bannerTitle = document.getElementById('bannerTitleFoto');
+            const bannerDesc = document.getElementById('bannerDescFoto');
+
+            // Atur warna & teks banner: hijau jika patuh, merah jika ada APD wajib yang kurang
+            if (data.is_patuh) {
+                banner.className = 'compliance-banner patuh';
+                bannerIcon.innerText = '✅';
+                bannerTitle.innerText = 'STATUS: PATUH / LENGKAP';
+                bannerDesc.innerText = `Tenaga medis telah memenuhi seluruh standar APD wajib untuk ${data.zona_nama}.`;
+            } else {
+                banner.className = 'compliance-banner tidak-patuh';
+                bannerIcon.innerText = '⚠️';
+                bannerTitle.innerText = 'STATUS: TIDAK PATUH / KURANG LENGKAP';
+                bannerDesc.innerText = `APD wajib yang belum terdeteksi: ${data.apd_kurang.join(', ')} (${data.zona_nama}).`;
+            }
+
+            // Bangun 5 kartu checklist status per jenis APD
+            const grid = document.getElementById('checklistGridFoto');
+            grid.innerHTML = '';
+            const semuaItem = ['Baju Hazmat', 'Sarung Tangan', 'Kacamata Goggle', 'Masker', 'Penutup Kepala'];
+
+            semuaItem.forEach(item => {
+                const isWajib = data.apd_wajib.includes(item);
+                const skorList = data.rekap_deteksi[item] || [];
+                const terdeteksi = skorList.length > 0;
+
+                let cardClass = '';
+                let badgeHtml = '';
+                let statusText = '';
+
+                // Bedakan keterangan antara Penutup Kepala (PCD HSV) dan 4 APD lainnya (AI YOLOv8)
+                if (terdeteksi) {
+                    cardClass = 'ada';
+                    const metodeTag = (item === 'Penutup Kepala') ? ' <span style="font-size:0.75rem; background:#701a75; color:#f5d0fe; padding:2px 6px; border-radius:4px; margin-left:4px;">PCD</span>' : '';
+                    badgeHtml = `<span class="check-status-badge badge-ada">✓ ${skorList.length} Ditemukan (${skorList.join('%, ')}%)${metodeTag}</span>`;
+                    statusText = (item === 'Penutup Kepala') ? 'Terdeteksi via Segmentasi Warna HSV (PCD)' : 'Terdeteksi oleh AI (YOLOv8)';
+                } else if (isWajib) {
+                    cardClass = 'tidak-ada';
+                    badgeHtml = `<span class="check-status-badge badge-tidak-ada">✗ Belum Ada (Wajib)</span>`;
+                    statusText = 'Wajib untuk zona ini!';
+                } else {
+                    cardClass = 'opsional';
+                    badgeHtml = `<span class="check-status-badge badge-opsional">Tidak Wajib</span>`;
+                    statusText = 'Opsional di ruangan ini';
+                }
+
+                grid.innerHTML += `
+                    <div class="check-item ${cardClass}">
+                        <div class="check-item-info">
+                            <h4>${item}</h4>
+                            <span>${statusText}</span>
+                        </div>
+                        <div>
+                            ${badgeHtml}
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Tempelkan 3 gambar Base64 (Asli, Hasil Praproses PCD, & Hasil Deteksi) ke masing-masing panel
+            document.getElementById('imgAsliFoto').src = data.img_asli;
+            document.getElementById('imgPraprosesFoto').src = data.img_praproses;
+            document.getElementById('imgDeteksiFoto').src = data.img_deteksi;
+            document.getElementById('infoResolusiFoto').innerText = `Resolusi: ${data.resolusi_asli} px (Waktu: ${data.waktu_pcd_ms} ms)`;
+            document.getElementById('infoTotalDeteksiFoto').innerText = `${data.total_terdeteksi} APD Terdeteksi (Inference: ${data.waktu_yolo_ms} ms)`;
+
+            // Scroll otomatis halaman ke bagian hasil agar langsung terlihat
+            resultsContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // ==============================================================
+        // 3. LOGIKA TAB 2: DETEKSI FILE VIDEO (Upload, Polling Progress, Autoplay)
+        // ==============================================================
+        // Ambil referensi elemen DOM untuk Tab 2 (Video)
+        const fileInputVideo = document.getElementById('fileInputVideo');
+        const dropzoneVideo = document.getElementById('dropzoneVideo');
+        const previewBoxVideo = document.getElementById('previewBoxVideo');
+        const previewVideoEl = document.getElementById('previewVideoEl');
+        const fileNameTextVideo = document.getElementById('fileNameTextVideo');
+        const confSliderVideo = document.getElementById('confSliderVideo');
+        const confValueVideo = document.getElementById('confValueVideo');
+        const btnDetectVideo = document.getElementById('btnDetectVideo');
+        const spinnerVideo = document.getElementById('spinnerVideo');
+        const btnTextVideo = document.getElementById('btnTextVideo');
+        const progressBoxVideo = document.getElementById('progressBoxVideo');
+        const progressBarFill = document.getElementById('progressBarFill');
+        const progressPersen = document.getElementById('progressPersen');
+        const progressFrames = document.getElementById('progressFrames');
+        const progressFps = document.getElementById('progressFps');
+        const videoResultsContainer = document.getElementById('video-results-container');
+
+        // Variabel penyimpan file video terpilih & timer polling progres
+        let selectedVideoFile = null;
+        let selectedVideoSampelName = null;
+        let videoPollingInterval = null;
+
+        // Perbarui teks persentase slider confidence video
+        confSliderVideo.addEventListener('input', (e) => {
+            confValueVideo.innerText = `${Math.round(e.target.value * 100)}%`;
+        });
+
+        // Tangani pemilihan & drag-and-drop file video
+        fileInputVideo.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                tampilkanPratinjauVideo(e.target.files[0]);
+            }
+        });
+
+        dropzoneVideo.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzoneVideo.classList.add('dragover');
+        });
+        dropzoneVideo.addEventListener('dragleave', () => dropzoneVideo.classList.remove('dragover'));
+        dropzoneVideo.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzoneVideo.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                tampilkanPratinjauVideo(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Tampilkan pratinjau video lokal menggunakan Object URL sebelum diunggah ke server
+        function tampilkanPratinjauVideo(file) {
+            selectedVideoFile = file;
+            selectedVideoSampelName = null;
+            previewVideoEl.src = URL.createObjectURL(file);
+            fileNameTextVideo.innerText = `File: ${file.name} (${(file.size / (1024*1024)).toFixed(2)} MB)`;
+            previewBoxVideo.style.display = 'block';
+        }
+
+        function pilihSampelVideo(namaFile) {
+            selectedVideoFile = null;
+            selectedVideoSampelName = namaFile;
+            previewVideoEl.src = `/video_sampel/${namaFile}`;
+            fileNameTextVideo.innerText = `Sampel: ${namaFile}`;
+            previewBoxVideo.style.display = 'block';
+        }
+
+        // Kirim video ke endpoint /api/video/mulai untuk diproses di background thread server
+        async function jalankanDeteksiVideo() {
+            if (!selectedVideoFile && !selectedVideoSampelName) {
+                alert('Silakan pilih atau upload video terlebih dahulu!');
+                return;
+            }
+
+            // Tampilkan status loading & kotak progress bar
+            btnDetectVideo.disabled = true;
+            spinnerVideo.style.display = 'inline-block';
+            btnTextVideo.innerText = 'Mengunggah & Memulai...';
+            progressBoxVideo.style.display = 'block';
+            videoResultsContainer.style.display = 'none';
+
+            // Kemas zona, confidence, skip=2 frame, dan file video ke FormData
+            const zonaTerpilih = document.querySelector('input[name="zonaVideo"]:checked').value;
+            const confVal = confSliderVideo.value;
+
+            const formData = new FormData();
+            formData.append('zona', zonaTerpilih);
+            formData.append('conf', confVal);
+            formData.append('skip', '2'); // Skip 2 frame untuk percepatan CPU
+
+            if (selectedVideoFile) {
+                formData.append('file', selectedVideoFile);
+            } else if (selectedVideoSampelName) {
+                formData.append('nama_sampel', selectedVideoSampelName);
+            }
+
+            try {
+                // Mulai tugas background di server Flask dan dapatkan task_id
+                const response = await fetch('/api/video/mulai', {
+                    method: 'POST',
+                    body: formData
+                });
+                const res = await response.json();
+
+                if (res.status === 'success') {
+                    btnTextVideo.innerText = 'Sedang Memproses Video...';
+                    // Jalankan polling untuk memantau persentase progress bar secara real-time
+                    mulaiPollingProgressVideo(res.task_id);
+                } else {
+                    alert('Gagal: ' + res.pesan);
+                    btnDetectVideo.disabled = false;
+                    spinnerVideo.style.display = 'none';
+                    btnTextVideo.innerText = '▶️ Mulai Proses Deteksi Video';
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+                btnDetectVideo.disabled = false;
+                spinnerVideo.style.display = 'none';
+                btnTextVideo.innerText = '▶️ Mulai Proses Deteksi Video';
+            }
+        }
+
+        // Fungsi polling: menanyakan progres pemrosesan video ke server setiap 800 ms
+        function mulaiPollingProgressVideo(taskId) {
+            if (videoPollingInterval) clearInterval(videoPollingInterval);
+
+            videoPollingInterval = setInterval(async () => {
+                try {
+                    const resp = await fetch(`/api/video/status/${taskId}`);
+                    const st = await resp.json();
+
+                    // Perbarui lebar progress bar, persentase, jumlah frame, dan FPS
+                    progressBarFill.style.width = `${st.persen}%`;
+                    progressPersen.innerText = `${st.persen}%`;
+                    progressFrames.innerText = `Frame: ${st.frame_ke} / ${st.total_frame}`;
+                    progressFps.innerText = `${st.fps} FPS`;
+
+                    // Jika selesai, hentikan polling lalu tampilkan hasil video web-ready
+                    if (st.status === 'selesai') {
+                        clearInterval(videoPollingInterval);
+                        btnDetectVideo.disabled = false;
+                        spinnerVideo.style.display = 'none';
+                        btnTextVideo.innerText = '▶️ Mulai Proses Deteksi Video';
+                        tampilkanHasilVideo(st);
+                    } else if (st.status === 'gagal') {
+                        clearInterval(videoPollingInterval);
+                        alert('Pemrosesan gagal: ' + st.pesan);
+                        btnDetectVideo.disabled = false;
+                        spinnerVideo.style.display = 'none';
+                        btnTextVideo.innerText = '▶️ Mulai Proses Deteksi Video';
+                    }
+                } catch (e) {
+                    console.error('Polling error:', e);
+                }
+            }, 800);
+        }
+
+        // Tampilkan statistik kepatuhan video, rincian oklusi per frame, dan putar video hasil di HTML5 player
+        function tampilkanHasilVideo(data) {
+            videoResultsContainer.style.display = 'block';
+
+            const banner = document.getElementById('complianceBannerVideo');
+            const bannerIcon = document.getElementById('bannerIconVideo');
+            const bannerTitle = document.getElementById('bannerTitleVideo');
+            const bannerDesc = document.getElementById('bannerDescVideo');
+
+            // Tampilkan banner kepatuhan hijau jika rata-rata patuh >= 80%, atau peringatan jika di bawahnya
+            const rate = data.compliance_rate;
+            if (rate >= 80) {
+                banner.className = 'compliance-banner patuh';
+                bannerIcon.innerText = '✅';
+                bannerTitle.innerText = `STATUS VIDEO: ${rate}% PATUH (SANGAT BAIK)`;
+                bannerDesc.innerText = `Tenaga medis patuh SOP di sebagian besar durasi (${data.frame_ke} frame diproses dalam ${data.waktu_total_detik} detik).`;
+            } else {
+                banner.className = 'compliance-banner tidak-patuh';
+                bannerIcon.innerText = '⚠️';
+                bannerTitle.innerText = `STATUS VIDEO: ${rate}% PATUH (PERINGATAN)`;
+                bannerDesc.innerText = `Terdeteksi momen pelanggaran SOP APD selama durasi video.`;
+            }
+
+            // Tampilkan kartu rincian deteksi per frame untuk tiap APD wajib (menjelaskan momen terhalang/oklusi)
+            const breakdownCard = document.getElementById('videoBreakdownCard');
+            const breakdownList = document.getElementById('videoBreakdownList');
+            if (data.rekap_pelanggaran && Object.keys(data.rekap_pelanggaran).length > 0) {
+                breakdownCard.style.display = 'block';
+                breakdownList.innerHTML = '';
+                for (const [apd, hitungan] of Object.entries(data.rekap_pelanggaran)) {
+                    const persenHilang = ((hitungan / data.frame_ke) * 100).toFixed(1);
+                    const persenTampak = (100 - persenHilang).toFixed(1);
+                    const statusWarna = hitungan === 0 ? 'var(--success)' : (hitungan > data.frame_ke * 0.4 ? 'var(--danger)' : 'var(--warning)');
+                    const badgeText = hitungan === 0 ? '✓ 100% Tampak di Kamera Sepanjang Video' : `✗ Terhalang / Tidak Terlihat di ${hitungan} frame (${persenHilang}%)`;
+                    breakdownList.innerHTML += `
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#f8fafc; border-radius:8px; border-left:4px solid ${statusWarna}; font-size:0.86rem;">
+                            <span style="font-weight:700; color:var(--text-dark);">${apd}</span>
+                            <span style="font-weight:600; color:${statusWarna};">${badgeText}</span>
+                        </div>
+                    `;
+                }
+            } else {
+                breakdownCard.style.display = 'none';
+            }
+
+            // Muat video MP4 Web-Ready hasil konversi ffmpeg dan langsung putar otomatis (autoplay)
+            const player = document.getElementById('resultVideoPlayer');
+            player.src = data.url_hasil;
+            player.load();
+            player.play().catch(e => console.log('Autoplay dicegah browser:', e));
+            document.getElementById('btnDownloadVideo').href = data.url_hasil;
+            document.getElementById('videoInfoText').innerText = `Rata-rata: ${data.fps_rata2} FPS • Total: ${data.frame_ke} frame (${data.waktu_total_detik} detik)`;
+
+            videoResultsContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // ==============================================================
+        // 4. LOGIKA TAB 3: KAMERA WEBCAM REAL-TIME (Stream, Kontrol, & Polling)
+        // ==============================================================
+        // Ambil referensi elemen DOM untuk Tab 3 (Kamera Real-Time)
+        const btnMulaiKamera = document.getElementById('btnMulaiKamera');
+        const btnBerhentiKamera = document.getElementById('btnBerhentiKamera');
+        const kameraFeedImg = document.getElementById('kameraFeedImg');
+        const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+        const liveBadge = document.getElementById('liveBadge');
+        const liveStatusBanner = document.getElementById('liveStatusBanner');
+        const liveChecklistItems = document.getElementById('liveChecklistItems');
+        const liveFpsBadge = document.getElementById('liveFpsBadge');
+        const snapshotsGallery = document.getElementById('snapshotsGallery');
+
+        let cameraStatusInterval = null;
+        let isCameraRunning = false;
+
+        // Nyalakan webcam via POST /api/kamera/mulai, lalu sambungkan <img> ke stream /video_feed
+        async function mulaiKamera() {
+            const zonaVal = document.querySelector('input[name="zonaKamera"]:checked').value;
+            const formData = new FormData();
+            formData.append('zona', zonaVal);
+            formData.append('conf', '0.25');
+
+            btnMulaiKamera.disabled = true;
+            btnMulaiKamera.innerText = 'Menghubungkan...';
+
+            try {
+                const res = await fetch('/api/kamera/mulai', {
+                    method: 'POST',
+                    body: formData
+                });
+                const d = await res.json();
+
+                if (d.status === 'success') {
+                    // Tampilkan layar live stream MJPEG dan tukar tombol Mulai -> Hentikan
+                    isCameraRunning = true;
+                    btnMulaiKamera.style.display = 'none';
+                    btnBerhentiKamera.style.display = 'flex';
+                    cameraPlaceholder.style.display = 'none';
+                    liveBadge.style.display = 'flex';
+                    kameraFeedImg.style.display = 'block';
+                    kameraFeedImg.src = `/video_feed?t=${Date.now()}`;
+
+                    // Mulai polling status checklist & FPS setiap 500 ms
+                    mulaiPollingKamera();
+                } else {
+                    alert('Gagal menyalakan kamera: ' + d.pesan);
+                    btnMulaiKamera.disabled = false;
+                    btnMulaiKamera.innerText = '▶️ Mulai Kamera';
+                }
+            } catch (err) {
+                alert('Kesalahan: ' + err.message);
+                btnMulaiKamera.disabled = false;
+                btnMulaiKamera.innerText = '▶️ Mulai Kamera';
+            }
+        }
+
+        // Hentikan webcam via POST /api/kamera/berhenti dan kembalikan UI ke status Standby
+        async function berhentiKamera() {
+            try {
+                await fetch('/api/kamera/berhenti', { method: 'POST' });
+            } catch (e) {}
+
+            isCameraRunning = false;
+            if (cameraStatusInterval) clearInterval(cameraStatusInterval);
+
+            // Putus stream MJPEG dan reset banner & checklist
+            kameraFeedImg.src = '';
+            kameraFeedImg.style.display = 'none';
+            cameraPlaceholder.style.display = 'block';
+            liveBadge.style.display = 'none';
+            btnMulaiKamera.style.display = 'flex';
+            btnMulaiKamera.disabled = false;
+            btnMulaiKamera.innerText = '▶️ Mulai Kamera';
+            btnBerhentiKamera.style.display = 'none';
+
+            liveStatusBanner.style.background = '#e2e8f0';
+            liveStatusBanner.style.color = '#475569';
+            liveStatusBanner.innerText = 'Kamera Standby';
+            liveFpsBadge.innerText = 'FPS: --';
+            liveChecklistItems.innerHTML = '';
+        }
+
+        // Ubah zona SOP kamera secara langsung tanpa mematikan streaming
+        async function ubahZonaKamera(kodeZona) {
+            if (!isCameraRunning) return;
+            const fd = new FormData();
+            fd.append('zona', kodeZona);
+            await fetch('/api/kamera/ubah_zona', { method: 'POST', body: fd });
+        }
+
+        // Balik orientasi kamera (Normal <-> Mirror) lewat POST /api/kamera/toggle_mirror
+        async function toggleMirrorKamera() {
+            if (!isCameraRunning) {
+                alert('Nyalakan kamera terlebih dahulu untuk membalik orientasi!');
+                return;
+            }
+            try {
+                const res = await fetch('/api/kamera/toggle_mirror', { method: 'POST' });
+                const d = await res.json();
+                const btn = document.getElementById('btnMirrorKamera');
+                // Perbarui warna & teks tombol sesuai status cermin terbaru
+                if (d.is_mirror) {
+                    btn.style.background = '#dcfce7';
+                    btn.style.color = '#15803d';
+                    btn.style.borderColor = '#86efac';
+                    btn.innerText = '🔄 Cermin: AKTIF';
+                } else {
+                    btn.style.background = '#f0f9ff';
+                    btn.style.color = '#0369a1';
+                    btn.style.borderColor = '#bae6fd';
+                    btn.innerText = '🔄 Cermin: NONAKTIF';
+                }
+            } catch (err) {
+                console.error('Mirror error:', err);
+            }
+        }
+
+        // Polling status live kamera dari /api/kamera/status setiap 500 ms untuk update FPS & checklist
+        function mulaiPollingKamera() {
+            if (cameraStatusInterval) clearInterval(cameraStatusInterval);
+
+            cameraStatusInterval = setInterval(async () => {
+                if (!isCameraRunning) return;
+                try {
+                    const res = await fetch('/api/kamera/status');
+                    const st = await res.json();
+
+                    liveFpsBadge.innerText = `FPS: ${st.fps}`;
+
+                    // Perbarui banner status kepatuhan live
+                    if (st.is_patuh) {
+                        liveStatusBanner.style.background = 'var(--success-light)';
+                        liveStatusBanner.style.color = '#14532d';
+                        liveStatusBanner.innerText = '✅ STATUS: LENGKAP / PATUH';
+                    } else {
+                        liveStatusBanner.style.background = 'var(--danger-light)';
+                        liveStatusBanner.style.color = '#7f1d1d';
+                        const kurangStr = st.apd_kurang.join(', ') || 'Memindai...';
+                        liveStatusBanner.innerText = `⚠️ TIDAK PATUH (Kurang: ${kurangStr})`;
+                    }
+
+                    // Render ulang daftar Live Checklist 5 APD
+                    const semuaItem = ['Baju Hazmat', 'Sarung Tangan', 'Kacamata Goggle', 'Masker', 'Penutup Kepala'];
+                    let htmlList = '';
+
+                    semuaItem.forEach(item => {
+                        const isWajib = (st.apd_wajib || []).includes(item);
+                        const count = (st.rekap_deteksi[item] || []).length;
+                        const terdeteksi = count > 0;
+
+                        let color = '#64748b';
+                        let symbol = '[-]';
+                        let badge = 'Opsional';
+
+                        if (terdeteksi) {
+                            color = '#16a34a';
+                            symbol = '✓';
+                            badge = `${count} Terdeteksi`;
+                        } else if (isWajib) {
+                            color = '#dc2626';
+                            symbol = '✗';
+                            badge = 'Wajib!';
+                        }
+
+                        htmlList += `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.83rem; padding:6px 10px; background:#f8fafc; border-radius:6px; border-left:3px solid ${color};">
+                                <span style="font-weight:600; color:var(--text-dark);">${symbol} ${item}</span>
+                                <span style="font-weight:700; color:${color}; font-size:0.75rem;">${badge}</span>
+                            </div>
+                        `;
+                    });
+
+                    liveChecklistItems.innerHTML = htmlList;
+
+                } catch (e) {
+                    console.error('Kamera status error:', e);
+                }
+            }, 500);
+        }
+
+        // Ambil tangkapan layar bukti dari kamera aktif dan tampilkan thumbnail-nya di galeri
+        async function ambilSnapshotKamera() {
+            if (!isCameraRunning) {
+                alert('Nyalakan kamera terlebih dahulu untuk mengambil screenshot!');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/kamera/snapshot', { method: 'POST' });
+                const d = await res.json();
+
+                if (d.status === 'success') {
+                    // Hapus placeholder teks jika ini foto bukti pertama
+                    if (snapshotsGallery.innerText.includes('Belum ada')) {
+                        snapshotsGallery.innerHTML = '';
+                    }
+                    // Buat elemen thumbnail gambar baru dan tambahkan ke paling depan galeri
+                    const img = document.createElement('img');
+                    img.src = d.url;
+                    img.className = 'snapshot-thumb';
+                    img.title = `Klik untuk unduh/lihat: ${d.nama_file}`;
+                    img.onclick = () => window.open(d.url, '_blank');
+                    snapshotsGallery.prepend(img);
+                } else {
+                    alert('Gagal: ' + d.pesan);
+                }
+            } catch (err) {
+                alert('Error snapshot: ' + err.message);
+            }
+        }
+    </script>
+</body>
+</html>
